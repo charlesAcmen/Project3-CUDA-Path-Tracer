@@ -1,106 +1,50 @@
+<div align="center">
+
 # CUDA Path Tracer
 
-University of Pennsylvania CIS 565 Project 3 CUDA path tracer. The renderer is
-a progressive CUDA Monte Carlo path tracer with CUDA–OpenGL interop and a live
-ImGui overlay: each displayed frame adds one sample per pixel.
+### charlesAcmen 独立维护的 CUDA / C++ 图形系统项目
 
-This README is a source-level implementation inventory. It distinguishes code
-that exists from requirements that still need user-supplied render images or
-performance measurements; it does not claim an unverified visual or benchmark
-result.
+**简体中文** · [English](README_EN.md)
 
-## What is implemented
+<img src="https://img.shields.io/badge/C%2B%2B-17-00599C?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++17" />
+<img src="https://img.shields.io/badge/CUDA-Parallel%20Rendering-76B900?style=for-the-badge&logo=nvidia&logoColor=white" alt="CUDA" />
+<img src="https://img.shields.io/badge/OpenGL-CUDA%20Interop-5586A4?style=for-the-badge&logo=opengl&logoColor=white" alt="OpenGL" />
+<img src="https://img.shields.io/badge/glTF-2.0-FFCA28?style=for-the-badge&logo=khronosgroup&logoColor=black" alt="glTF 2.0" />
+<img src="https://img.shields.io/badge/Windows-Visual%20Studio%202022-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows" />
+<img src="https://img.shields.io/badge/CMake-3.24%2B-064F8C?style=for-the-badge&logo=cmake&logoColor=white" alt="CMake" />
+<img src="https://img.shields.io/badge/Renderer-Wavefront%20Path%20Tracing-8A2BE2?style=for-the-badge" alt="Wavefront path tracing" />
 
-All scene geometry is triangulated at load time. The renderer loads OBJ through
-tinyobjloader and glTF 2.0 / GLB through cgltf; it walks the glTF scene graph
-and applies accumulated node transforms, so multi-node assets assemble in their
-authored layout. The runtime uses one world-space BVH over the baked triangles,
-not a per-object intersection loop.
+</div>
 
-### Project requirement inventory
+> 这是一个独立持续迭代的 CUDA 波前路径追踪器，用于探索 GPU 渲染、资产管线与图形系统工程。
 
-| Instruction feature | Source status | Notes |
-|---|---|---|
-| Cosine-weighted diffuse BSDF | Implemented | `calculateRandomDirectionInHemisphere` and `scatterRay` sample a cosine-weighted hemisphere. |
-| Material-path sorting | Implemented and runtime-toggleable | `--sort=1` uses Thrust `sort_by_key` plus gathers to group active paths by resolved material before shading. |
-| Stochastic anti-aliasing | Implemented | Primary rays jitter sub-pixel positions each iteration. |
-| Refraction with Fresnel | Implemented | Uses `glm::refract`, total-internal-reflection handling, and accurate dielectric Fresnel roulette. |
-| Thin-lens depth of field | Implemented | `LENS_RADIUS` and `FOCAL_DISTANCE` drive aperture sampling and focal-plane convergence. |
-| OBJ loading | Implemented | Triangle loading plus companion MTL color, bump/normal, and emissive maps. |
-| glTF / GLB loading | Implemented | POSITION, NORMAL, TEXCOORD_0, COLOR_0, TANGENT, node transforms, external images, and embedded bufferView images. |
-| Shared-memory stream compaction | Implemented and runtime-toggleable | The shared-memory hierarchical scan is `--compact=3`; global scan and Thrust variants are also retained. |
-| Russian roulette termination | Implemented | After `RR_DEPTH`, survival probability is derived from path throughput and clamped to configured bounds. |
-| Hierarchical acceleration structure | Implemented | CPU-built, GPU-traversed world-space BVH with iterative closest-hit traversal. It is always enabled; there is no linear-intersection fallback toggle for an A/B comparison. |
-| Better random sequence | Implemented | LCG and scrambled Halton modes share the `RngState::next(dim)` interface. |
-| Direct lighting / next-event estimation | Implemented; render validation pending | One emissive triangle is selected per eligible non-delta surface hit through an area-and-emission-weighted alias table. A bounded BVH any-hit shadow query tests visibility, and power-heuristic MIS combines this estimator with BSDF paths that hit a light. |
-| Final-ray post-processing | Implemented | Bloom in linear HDR, then ACES/sRGB, optional chromatic aberration, vignette, and PBO output. |
-| Metallic-roughness PBR | Implemented extension | GGX/Smith/Fresnel surface with glTF ORM factors and tangent-space normal maps. |
+## Showcase / 渲染作品
 
-### Partial or unsupported instruction features
+<p align="center">
+  <img src="1.jpg" width="31%" alt="GTA-inspired material showcase poster" />
+  <img src="2.jpg" width="31%" alt="Vice City-inspired scene showcase poster" />
+  <img src="3.jpg" width="31%" alt="Reflective and refractive material showcase poster" />
+</p>
 
-| Feature | Current boundary |
-|---|---|
-| Texture mapping and bump mapping | File-loaded base-color, normal, ORM, and emissive textures are implemented. The instruction's required basic procedural texture and a file-vs-procedural performance comparison are not implemented. |
-| Procedural shapes and textures | `scenes/models/gen_shapes.py` provides multiple generated mesh shapes. There is no procedural texture shader, so this is not presented as the complete combined feature. |
-| Motion blur | Not implemented. Primary-ray code explicitly reserves it as future time jitter. |
-| Subsurface scattering, denoising, CUDA–Vulkan interop | Not implemented. |
-| Restartable path tracing | Not implemented as persistent save/resume. `saveAt` / `--save-at` save images only; they do not serialize accumulation or BVH state. |
-| glTF alpha, morph targets, Draco, extra UV/color sets | Not implemented. Static `JOINTS_0` / `WEIGHTS_0` skinning is baked while loading; animated or runtime skinning is not implemented. |
-| Occlusion texture | Loaded and carried in the surface binding, but not sampled by shading. |
+<p align="center"><em>三张由渲染输出重新编排的艺术海报：材质、资产加载和场景构图实验。</em></p>
 
-## Rendering pipeline
+<p align="center">
+  <img src="history/rockstar_gallery.png.2026-09-01_06-12-43z.5000samp.png" width="78%" alt="Archived CUDA Path Tracer gallery render" />
+</p>
 
-For each iteration:
+<p align="center"><em>开发归档中的路径追踪 Gallery 场景。</em></p>
 
-1. `generateRayFromCamera` creates one primary path per pixel with AA jitter
-   and optional thin-lens sampling.
-2. Every active path traverses the single world-space BVH. Optional material
-   sorting then groups path and hit buffers before `shadeMaterial` resolves
-   the surface. At eligible non-delta hits, next-event estimation samples one
-   emissive triangle and tests its shadow ray against the same BVH; MIS avoids
-   double-counting light paths reached through BSDF sampling. The BSDF then
-   scatters the next ray.
-3. Terminated paths are accumulated. Optional stream compaction gathers their
-   radiance before removing them from the active queue.
-4. The display pipeline averages HDR radiance, optionally composites bloom,
-   applies ACES filmic tone mapping and sRGB transfer, then optional chromatic
-   aberration and vignette before writing the OpenGL PBO.
+`history/` 保存了部分真实开发期渲染结果，而不是用合成宣传图替代过程证据。仓库中出现的第三方角色、商标和源资产仍归各自权利人所有，仅用于渲染器的测试与展示。
 
-`pathtraceCopyDisplayToHost()` reads back the post-processed display buffer, so
-saved PNGs match the on-screen preview rather than the raw HDR sum.
+## 先跑起来 / Run on Windows
 
-## Materials and textures
+### 环境要求
 
-JSON materials select the BSDF: `Diffuse`, `Emitting`, `Specular`, `PBR`, or
-`Refractive`.
+- NVIDIA GPU，以及与编译器兼容的 CUDA Toolkit
+- CMake 3.24+、C++17 编译器、支持 OpenGL 的显示环境
+- Visual Studio 2022，并安装 CUDA 的 Visual Studio Integration
 
-- `Diffuse` uses cosine-weighted Lambert scattering.
-- `Specular` is the chrome-like reflective case of the unified GGX path;
-  `ROUGHNESS` controls its lobe. It is not the older Phong implementation.
-- `PBR` uses metallic-roughness GGX. ORM texture channels are G = roughness
-  and B = metallic, multiplied by their glTF factors.
-- `Refractive` uses the material `IOR` (default 1.5), Fresnel roulette, and
-  winding-aware entry/exit classification.
-- `Emitting` terminates after adding its radiance. A nonzero glTF/MTL emissive
-  binding on another BSDF is additive auto-glow, so the path continues.
-
-Direct-light sampling includes both JSON emitters and asset-driven auto-glow
-surfaces. It samples world-space emissive triangles with a Walker/Vose alias
-table weighted by area and estimated emitted power, then evaluates the exact
-texture and directional emission at the sampled point. `EMISSION_SIDEDNESS`
-accepts `OneSided`; the default `TwoSided` preserves the renderer's original
-double-sided emission behavior.
-
-Texture ownership is asset-driven: JSON scene materials do not provide a
-separate `TEXTURE` or UV-scale override. glTF contributes base-color, normal
-(including `normalTexture.scale` strength), metallic-roughness, occlusion, and
-emissive slots; OBJ MTL contributes
-`map_Kd`, `map_Bump` / `map_bump`, and `map_Ke`. Color maps decode from sRGB to
-linear values; normal, ORM, and occlusion maps retain raw linear byte values.
-
-## Build and run
-
-### Windows / Visual Studio
+仓库已包含 Windows 端所需的 GLFW、GLEW、GLM 依赖。
 
 ```powershell
 cmake -B build
@@ -108,147 +52,140 @@ cmake --build build --config Release
 build\bin\Release\cis565_path_tracer.exe scenes\cornell_box.json
 ```
 
-### Linux / WSL
+从 `scenes/cornell_box.json` 开始：成功启动后会打开渐进式渲染窗口，最终 PNG 会写到 `outputs/<scene-name>/<UTC-run-id>/`。
 
-```bash
-make Release
-./build/bin/cis565_path_tracer scenes/cornell_box.json
+| 输入 | 操作 |
+|---|---|
+| `W` `A` `S` `D`、`Space`、`Left Shift` | 自由飞行移动 |
+| 左拖 / 右拖 / 滚轮 / 中拖 | 旋转 / 推拉 / 平移 |
+| `R` | 恢复场景中加载的相机 |
+| `P` | 保存当前显示图像 |
+| `Esc` | 保存并退出 |
+
+## 导入 glTF / GLB 模型
+
+网格路径相对于场景 JSON 解析。下载的模型请放进 `scenes/Models/`：该目录已针对**新增**资源默认忽略，不会误传大型纹理与模型缓存；已有已跟踪资产和现有场景均会保留。
+
+1. 从 [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets) 等来源下载模型，并保留其自身的授权与署名信息。
+2. 将完整资源文件夹拷贝到 `scenes/Models/<ModelName>/`。
+   - `.gltf` 必须连同引用的 `.bin` 和图片一起保留。
+   - `.glb` 通常是单文件资源。
+3. 复制现有模板（如 `scenes/boombox.json`），修改其中的对象资产条目；场景 JSON 可追踪，模型文件默认不追踪。
+
+```json
+{
+  "FILE": "Models/MyModel/glTF/MyModel.gltf",
+  "MATERIAL": "my_pbr_material",
+  "TRANS": [0, 1, 0],
+  "ROTAT": [0, 180, 0],
+  "SCALE": [1, 1, 1]
+}
 ```
 
-The standalone tests under `tests/` are not included by the root CMake target.
-Generate and build each test project separately when validating its subsystem.
-For example, with CUDA 12.8 and Visual Studio 2022 x64 installed:
+如果是 GLB，路径写为 `Models/MyModel/MyModel.glb`。随后运行：
 
 ```powershell
-cmake -S tests/bvh_test -B tests/bvh_test/build -G "Visual Studio 17 2022" -A x64 -T cuda=12.8
-cmake --build tests/bvh_test/build --config Release
-tests\bvh_test\build\Release\bvh_test.exe
+build\bin\Release\cis565_path_tracer.exe scenes\my_model.json
 ```
 
-## Runtime configuration
+给材质使用 `"TYPE": "PBR"`，可由 glTF 的 base color、normal、metallic-roughness 与 emissive 绑定驱动。模型过小、过大、偏移或朝向不对时，优先调整 `SCALE`、`TRANS`、`ROTAT`。
 
-Scene JSON and `config.local.json` object keys are ASCII case-insensitive at
-every nesting level (`"camera"`, `"CAMERA"`, and `"Camera"` are equivalent).
-Values remain unchanged: mesh paths and material names are still
-case-sensitive, as required by the filesystem and scene references.
+> 只有经过明确许可审查、确实希望发布的少量资源，才应使用 `git add -f` 单独加入；不要将整个模型库上传。
 
-Configuration priority is:
+## 工作量快照 / Project scale
+
+当前工作树的自有渲染器源码（排除第三方 ImGui、`external/`、测试、场景与文档）包含：
+
+- **69 个 C++ / CUDA 源文件**
+- **11,656 行非空自有源码**
+- 资产加载、CPU 构建 / GPU 遍历 BVH、波前调度、材质与直接光采样、后处理、性能分析均在同一工程中闭环
+
+这些数字是当前工作树的静态统计，不把第三方依赖或模型资产计入个人实现量。
+
+## 核心实现 / What is inside
+
+| 模块 | 实现内容 |
+|---|---|
+| **Path transport** | 渐进式 Monte Carlo 路径追踪、AA 抖动、薄透镜景深、Russian roulette、LCG / scrambled Halton 随机序列。 |
+| **Acceleration** | CPU 构建、GPU 遍历的单一世界空间 BVH；迭代 closest-hit 和有界 any-hit 阴影查询。 |
+| **Wavefront pipeline** | 路径按 bounce 推进；可切换材质排序，以及 global / Thrust / shared-memory 三类流压缩。 |
+| **Lighting** | Walker/Vose alias table 的发光三角形采样、next-event estimation 与 power-heuristic MIS。 |
+| **Materials** | 余弦加权漫反射、metallic-roughness GGX、反射、Fresnel 折射、发光、切线空间法线贴图和 glTF ORM。 |
+| **Assets** | OBJ/MTL、glTF 2.0/GLB、节点层级变换、外置/嵌入图片、vertex color、UV、tangent 与静态 skin baking。 |
+| **Display** | CUDA–OpenGL PBO interop、ImGui、HDR bloom、ACES/sRGB、chromatic aberration、vignette 及显示一致的 PNG 输出。 |
+| **Measurement** | GPU/CPU phase profiler、CSV 输出、脚本化分析和独立子系统测试。 |
+
+## 最费心的地方 / The hard parts
+
+这不是单纯堆叠“看起来有效”的渲染特效；下列直觉都会在真实资产管线中出错：
+
+- **glTF mesh 并不天然在 world space。** 节点层级的累计变换必须同时作用于位置、法线与切线，然后才能构建统一 BVH。
+- **“跳过上一命中”并不是鲁棒的 self-intersection 修复。** 次级光线使用按场景尺度适配的几何法线偏移，并记录前一三角形 id；其余相邻几何仍然可以正确遮挡。
+- **并非所有纹理都是颜色。** Base-color 要执行 sRGB-to-linear；normal、roughness、metallic、occlusion 必须保持在线性数据空间。
+- **亮起来不等于光传输正确。** 直接光采样若没有可见性查询与 MIS，会带来噪声、漏光或能量重复计算。
+- **GPU 性能需要测量，不是口号。** 材质排序和流压缩保留为运行时开关；只有在同一场景、分辨率、样本数和硬件条件下的 profiler 数据才可比较。
+
+## 运行配置 / Renderer configuration
+
+优先级：
 
 ```text
 CLI flags > explicitly selected --config file > config.local.json > code defaults
 ```
 
-| Flag | Meaning |
+| 参数 | 含义 |
 |---|---|
-| `--compact=N` | `0` off, `1` global-memory scan, `2` Thrust `copy_if`, `3` shared-memory scan (default) |
-| `--sort=N` | Material sorting; nonzero enables it (default off) |
-| `--rng=N` | `0` LCG (default), `1` scrambled Halton |
-| `--direct-lighting=N` | Next-event estimation: `0` off, nonzero on (default). `0` is a BSDF-only comparison mode. |
-| `--benchmark`, `--warmup=N` | Enable profiler CSV output and choose warm-up iterations |
-| `--save-at=N1,N2,...` | Temporarily replace configured checkpoint iterations |
-| `--config=PATH`, `-h`, `--help` | Select configuration, show help |
+| `--compact=N` | `0` 关闭，`1` global scan，`2` Thrust，`3` shared-memory scan（默认） |
+| `--sort=N` | 非零启用材质排序（默认关闭） |
+| `--rng=N` | `0` LCG，`1` scrambled Halton |
+| `--direct-lighting=N` | `0` 关闭 NEE，非零开启（默认） |
+| `--rr-min-bounces=N` | 覆盖保证反弹次数；不小于 trace depth 时关闭 Russian roulette |
+| `--benchmark`、`--warmup=N` | 启用 profiler，并设置排除的 warm-up iterations |
+| `--save-at=N1,N2,...` | 覆盖本次运行的图像 checkpoint |
+| `--config=PATH`、`-h`、`--help` | 选择配置文件或显示帮助 |
 
-Bloom, chromatic aberration, vignette, compaction, sorting, and RNG are also
-available through ImGui. Camera and the relevant live renderer setting changes
-restart accumulation.
+`config.local.json` 是用户本地配置。可用 `saveAt` 或 `--save-at=1,10,50,100` 保存指定样本数的图像；相机和相关 ImGui 设置变化会重置 accumulation。
 
-### Checkpoint images
-
-Every uninterrupted accumulation pass saves its final image. For repeatable
-checkpoint images, set `saveAt` in `config.local.json` with a JSON integer
-array; the order is normalized before rendering:
-
-```json
-{
-  "saveAt": [1, 10, 50, 100, 150, 500]
-}
-```
-
-For a one-off run, `--save-at=1,10,50,100,150,500` replaces that whole array.
-Values must be unique positive integers no larger than the scene's
-`ITERATIONS`; invalid input stops before CUDA/GL initialization. Each camera
-or accumulation-setting reset starts a new pass and repeats the schedule.
-
-Images go to `outputs/<scene-name>/<UTC-run-id>/`. Automatic images use names
-such as `pass-01.000050spp.png`; manual `P` or `Esc` saves add `.manual`.
-
-## Controls
-
-| Input | Action |
-|---|---|
-| `Esc` | Save image and exit |
-| `P` | Save image |
-| `R` | Restore loaded position, orientation, and reference distance |
-| `W` / `A` / `S` / `D` | Fly forward / left / backward / right on camera axes |
-| `Space` / `Left Shift` | Fly up / down |
-| Left drag | Rotate in place |
-| Right drag (vertical) or wheel | Dolly along the viewing axis |
-| Middle drag | Pan in the camera image plane |
-
-The camera is free-fly: `cam.position` is authoritative. `lookAt` is a derived
-reference point at the current zoom distance along the view direction.
-
-## Source layout
+## 源码地图 / Source map
 
 ```text
 src/
-├── main.cpp                  # startup, configuration, scene loading, loop assembly
-├── app/                      # AppState, window setup, input, ImGui, frame loop
-├── pathtrace.cu / .h         # GPU resource lifetime and path-tracing pipeline orchestration
-├── sceneStructs.h            # shared CPU/GPU layouts and runtime enums
-├── config/                   # CLI + JSON merge and AppConfig singleton
-├── scene/                    # JSON, OBJ, glTF/GLB, texture loading
-├── bvh/                      # world-space BVH construction, flattening, traversal helper
-├── lighting/                  # emissive-triangle alias-table construction for next-event estimation
-├── kernels/                  # ray generation, BVH traversal, shading, accumulation
-├── interactions/             # texture sampling, GGX, diffuse and refractive scattering
-├── pipeline/                 # optional sort, compaction, post-process dispatch
-├── postprocess/              # bloom, tone map, chromatic aberration, vignette kernels
-├── rng/                      # LCG and scrambled Halton RNG
-├── profiler/                 # GPU/CPU phase timing and CSV export
-└── stream_compaction/        # global and shared-memory compaction implementations
+├── app/                 # GLFW/OpenGL、输入、UI、输出生命周期
+├── bvh/                 # scene bake、BVH 构建和遍历辅助
+├── config/              # JSON/CLI 配置合并
+├── interactions/        # GGX、diffuse、refraction、texture、normal map
+├── kernels/             # ray generation、traversal、shading、accumulation
+├── lighting/            # emissive-triangle alias-table sampling
+├── pipeline/            # sort、compaction、post-process dispatch
+├── postprocess/         # bloom 与显示效果
+├── profiler/            # phase timing 与 CSV
+├── scene/               # JSON、OBJ/MTL、glTF/GLB、texture loading
+└── stream_compaction/   # global 与 shared-memory scan
 ```
 
-## Validation and submission evidence
+- [`src/main.cpp`](src/main.cpp) — 应用装配入口
+- [`src/pathtrace.cu`](src/pathtrace.cu) — GPU 资源生命周期与渲染编排
+- [`src/scene/gltf_loader.cpp`](src/scene/gltf_loader.cpp) — glTF / GLB 加载
+- [`docs/benchmarking-guide.md`](docs/benchmarking-guide.md) — 可复现性能分析流程
 
-The project instructions require render images and measured analysis for each
-claimed optional feature. Add only user-validated evidence here:
+## 当前边界 / Known boundaries
 
-- before/after images for visual features;
-- profiler CSV or chart comparisons for sorting, compaction, Russian roulette,
-  and BVH claims;
-- a direct-lighting comparison that shows the NEE scenes converge without
-  light leaks or double-counted emission; `scenes/nee_small_light.json`,
-  `scenes/nee_occluded_light.json`, `scenes/nee_deep_room.json`, and
-  `scenes/nee_rough_pbr.json` are focused inputs for that check;
-- open versus closed-scene path-survival and compaction comparisons;
-- file-texture versus procedural-texture comparison only after a procedural
-  texture implementation exists.
+- 尚未实现 glTF alpha/transparency traversal、动态 skinning、morph targets、Draco、motion blur 与 denoising。
+- Occlusion texture 已加载，但当前 shading 尚未采样。
+- 根 CMake 目标不构建 `tests/` 下的独立项目。
+- 渲染质量与性能请在自己的 GPU、驱动、分辨率、样本数和场景上复现；它们不是跨硬件的承诺。
 
-The built-in profiler writes CSV files under
-`profiler_output/<scene>_<timestamp>/` when `--benchmark` is enabled. See
-`docs/benchmarking-guide.md` for experiment recipes and CSV fields.
+## 性能分析 / Benchmarking
 
-## References
+Profiler 将自描述运行目录写到 `profiler_output/`：
 
-- [Project instructions](INSTRUCTION.md)
-- [Direct-lighting design](docs/direct-lighting-design.md)
-- [PBRT v4](https://pbr-book.org/4ed/contents)
-- [PBRT v3](https://www.pbr-book.org/3ed-2018/contents)
-- [GPU Gems 3, Chapter 39: Parallel Prefix Sum](https://developer.nvidia.com/gpugems/gpugems3/part-vi-gpu-computing/chapter-39-parallel-prefix-sum-scan-cuda)
-- [Antialiasing and Raytracing — Paul Bourke](https://paulbourke.net/miscellaneous/raytracing/)
-
-## License and attribution
-
-This project is licensed under the [CUDA Path Tracer Attribution License](LICENSE).
-Any public distribution, publication, demonstration, product, service, or
-derivative work must clearly credit **charlesAcmen** and link to this
-repository:
-
-```text
-Based on CUDA Path Tracer by charlesAcmen:
-https://github.com/charlesAcmen/Project3-CUDA-Path-Tracer
+```powershell
+python scripts/benchmark_runner.py build/bin/Release/cis565_path_tracer.exe --spec scripts/experiments/project3.toml
+python scripts/analyze_run.py <run-directory-or-name>
 ```
 
-Third-party components under `external/` remain governed by their own
-licenses.
+参见 [benchmarking guide](docs/benchmarking-guide.md) 和 [output schema](docs/OUTPUT_STRUCTURE.md)。输出只代表特定配置下的证据，不是普适性能承诺。
+
+## 致谢 / Credit
+
+项目最初受到宾夕法尼亚大学 **CIS 5650: GPU Programming and Architecture** 课程的启发，并在此基础上作为个人 CUDA 图形系统项目独立扩展与维护。

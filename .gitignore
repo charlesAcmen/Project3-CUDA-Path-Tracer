@@ -23,11 +23,10 @@ config.local.json
 /profiler_output
 /outputs/
 
-# Khronos glTF-Sample-Assets dump (flat copy of the official repo, 159 models)
-# -- only the model library is ignored; scene JSONs under scenes/ stay tracked
+# Downloaded glTF / GLB model cache. Keep scene JSON templates under scenes/
+# tracked, but do not accidentally upload new model folders, texture sets, or
+# binary payloads. Already tracked curated assets remain tracked by Git.
 /scenes/Models/*
-!/scenes/Models/ROCKSTAR/
-!/scenes/Models/ROCKSTAR/**
 # /scenes
 *.pdf
 
