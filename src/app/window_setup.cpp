@@ -6,6 +6,12 @@
 #include "ImGui/imgui_impl_glfw.h"
 #include "ImGui/imgui_impl_opengl3.h"
 
+#ifdef _WIN32
+#define NOMINMAX
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
+#endif
+
 #include <cuda_runtime.h>
 
 #include <cstdio>
@@ -14,6 +20,26 @@
 namespace {
 
 AppState* s_cleanupApp = nullptr;
+
+#ifdef _WIN32
+void requestEnglishKeyboardLayout(GLFWwindow* window)
+{
+    // Do this once, immediately after creating the renderer window.  It avoids
+    // Chinese IME composition capturing WASD at startup, but deliberately does
+    // not fight a later user-initiated Win+Space language switch.
+    const HKL englishLayout = LoadKeyboardLayoutW(
+        L"00000409", KLF_SUBSTITUTE_OK); // US English, honoring user substitutions
+    const HWND hwnd = glfwGetWin32Window(window);
+    if (englishLayout == nullptr || hwnd == nullptr)
+    {
+        fprintf(stderr, "Warning: could not select the English keyboard layout for this window.\n");
+        return;
+    }
+
+    PostMessageW(hwnd, WM_INPUTLANGCHANGEREQUEST, 0,
+                 reinterpret_cast<LPARAM>(englishLayout));
+}
+#endif
 
 void initTextures(AppState& app)
 {
@@ -168,6 +194,9 @@ bool init(AppState& app)
         return false;
     }
     glfwMakeContextCurrent(app.window);
+#ifdef _WIN32
+    requestEnglishKeyboardLayout(app.window);
+#endif
     glfwSetWindowUserPointer(app.window, &app);
     glfwSetKeyCallback(app.window, keyCallback);
     glfwSetCursorPosCallback(app.window, mousePositionCallback);
