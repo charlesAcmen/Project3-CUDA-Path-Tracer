@@ -10,6 +10,7 @@
 
 #include <cfloat>
 #include <cstdio>
+#include <vector>
 
 void renderImGui(AppState& app)
 {
@@ -106,6 +107,26 @@ void renderImGui(AppState& app)
         if (ImGui::Checkbox("Direct lighting (NEE)", &directLightingEnabled)) {
             setDirectLightingEnabled(directLightingEnabled);
             markCameraChanged(app);
+        }
+
+        ImGui::Separator();
+        ImGui::Text("Image checkpoints:");
+        if (ImGui::Checkbox("Auto-save checkpoints", &app.saveCheckpointsEnabled)) {
+            // A configured sequence starts at its first checkpoint. Restart
+            // accumulation so enabling it mid-render cannot skip early nodes.
+            markCameraChanged(app);
+        }
+        if (app.saveCheckpointsEnabled) {
+            const std::vector<int>& checkpoints = appConfig().saveAtIterations;
+            if (checkpoints.empty()) {
+                ImGui::TextDisabled("saveAt is empty; only the final automatic save will run.");
+            } else {
+                ImGui::Text("saveAt:");
+                for (const int checkpoint : checkpoints) {
+                    ImGui::SameLine();
+                    ImGui::Text("%d", checkpoint);
+                }
+            }
         }
 
         ImGui::Separator();

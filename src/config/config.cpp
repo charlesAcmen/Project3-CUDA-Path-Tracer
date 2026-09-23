@@ -258,6 +258,9 @@ void mergeConfigJson(AppConfig& cfg, const json& data)
     if (const auto* value = JsonUtil::findKey(data, "directLighting"))
         cfg.directLighting = value->get<bool>();
 
+    if (const auto* value = JsonUtil::findKey(data, "saveCheckpoints"))
+        cfg.saveCheckpoints = value->get<bool>();
+
     if (const auto* value = JsonUtil::findKey(data, "saveAt"))
     {
         std::vector<int> parsed;
@@ -359,7 +362,13 @@ void parseCliFlags(AppConfig& cfg, int argc, char** argv)
             std::vector<int> parsed;
             std::string error;
             if (parseSaveAtCli(arg.substr(10), parsed, error))
+            {
                 cfg.saveAtIterations = std::move(parsed);
+                // `--save-at` is an explicit request for checkpoint output;
+                // preserve that useful CLI shorthand even though JSON defaults
+                // to the opt-in switch being off.
+                cfg.saveCheckpoints = true;
+            }
             else
                 cfg.errors.push_back(error);
         }
@@ -410,11 +419,12 @@ void parseCliFlags(AppConfig& cfg, int argc, char** argv)
         cfg.profCfg.sceneName = s;
     }
 
-    Log::info("Config", "compactMethod=%s  sortByMaterial=%s  rngMode=%s  directLighting=%s",
+    Log::info("Config", "compactMethod=%s  sortByMaterial=%s  rngMode=%s  directLighting=%s  saveCheckpoints=%s",
            toString(cfg.compactMethod),
            cfg.sortByMaterial ? "yes" : "no",
            toString(cfg.rngMode),
-           cfg.directLighting ? "yes" : "no");
+           cfg.directLighting ? "yes" : "no",
+           cfg.saveCheckpoints ? "yes" : "no");
 }
 
 bool validateSaveAtIterations(const std::vector<int>& iterations,
@@ -459,7 +469,7 @@ void printStartupHelp(const char* exeName)
     Log::raw("    --rng=N        RNG mode: 0=LCG (default), 1=scrambled Halton.\n");
     Log::raw("    --direct-lighting=N  Next-event estimation: 0=off, nonzero=on (default).\n");
     Log::raw("    --warmup=N     Warmup iterations excluded from profiler stats.\n");
-    Log::raw("    --save-at=N1,N2,...  Override config saveAt with checkpoints\n");
+    Log::raw("    --save-at=N1,N2,...  Enable checkpoint saving and replace config saveAt\n");
     Log::raw("                   (e.g., --save-at=50,200,1000).\n");
     Log::raw("    --config=PATH  Load runtime config from a JSON file.\n");
     Log::raw("                   Default: config.local.json in CWD.\n");

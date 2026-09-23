@@ -77,11 +77,12 @@ void runCuda(AppState& app)
         // unmap buffer object
         cudaGraphicsUnmapResources(1, &app.cudaPboResource, 0);
 
-        // A checkpoint can only be consumed at its exact iteration. Completion
-        // is also an automatic save; SaveSchedule coalesces a final checkpoint
-        // into that single request.
-        if (app.saveSchedule.shouldSaveAt(app.iteration,
-                                          app.renderState->iterations))
+        // Only the opt-in checkpoint mode consumes the configured vector. Its
+        // final iteration is also an automatic save; SaveSchedule coalesces a
+        // final checkpoint into that single request.
+        if (app.saveCheckpointsEnabled
+            && app.saveSchedule.shouldSaveAt(app.iteration,
+                                              app.renderState->iterations))
         {
             saveImage(app, false);
         }

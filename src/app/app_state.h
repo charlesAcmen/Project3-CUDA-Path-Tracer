@@ -27,6 +27,7 @@ struct AppState
     // Checkpoint state is distinct from the renderer. Each accumulation reset
     // starts a new pass and replays the configured checkpoint list.
     SaveSchedule          saveSchedule;
+    bool                  saveCheckpointsEnabled = false;
     std::filesystem::path saveOutputDirectory;
 
     // For camera controls

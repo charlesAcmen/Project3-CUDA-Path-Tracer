@@ -127,6 +127,7 @@ int main(int argc, char** argv)
     app.width = cam.resolution.x;
     app.height = cam.resolution.y;
     app.saveSchedule = SaveSchedule(cfg.saveAtIterations);
+    app.saveCheckpointsEnabled = cfg.saveCheckpoints;
 
     // Make the window slightly larger than the render resolution so the
     // ImGui panel (anchored to the left or right) doesn't cover the image.

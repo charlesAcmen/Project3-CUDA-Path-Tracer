@@ -95,6 +95,11 @@ struct AppConfig {
     RngMode          rngMode          = RngMode::LCG;
     bool             directLighting   = true;
 
+    // Automatic checkpoint images are opt-in. `saveAtIterations` stays
+    // available while disabled so the ImGui toggle can start a fresh pass
+    // with the configured sequence.
+    bool             saveCheckpoints  = false;
+
     // Post-processing
     BloomConfig              bloom;
     ChromaticAberrationConfig chromaticAberration;
@@ -102,7 +107,8 @@ struct AppConfig {
 
 
     // Image checkpoints. JSON `saveAt` is an integer array; a command-line
-    // `--save-at=N1,N2,...` list replaces this complete group.
+    // `--save-at=N1,N2,...` list replaces this complete group and enables
+    // saveCheckpoints. The list is otherwise consulted only while enabled.
     std::vector<int> saveAtIterations;
     std::vector<std::string> errors;
     bool             showHelp         = false;
