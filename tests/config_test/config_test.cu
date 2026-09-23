@@ -85,6 +85,7 @@ static int testDefaults()
     if (checkBool("sortByMaterial", cfg.sortByMaterial, false)) return 1;
     if (checkEq("rngMode", (int)cfg.rngMode, (int)RngMode::LCG)) return 1;
     if (checkBool("directLighting", cfg.directLighting, true)) return 1;
+    if (checkBool("saveCheckpoints", cfg.saveCheckpoints, false)) return 1;
     if (checkBool("bloom.enabled", cfg.bloom.enabled, false)) return 1;
     if (checkBool("profCfg.enabled", cfg.profCfg.enabled, false)) return 1;
     if (checkIterations("saveAtIterations", cfg.saveAtIterations, {})) return 1;
@@ -103,6 +104,7 @@ static int testJsonMerge()
         "sortByMaterial": true,
         "rngMode": "Halton",
         "directLighting": false,
+        "saveCheckpoints": true,
         "saveAt": [50, 1, 10],
         "bloom": { "enabled": true, "threshold": 0.5, "intensity": 0.3, "radius": 5 },
         "chromaticAberration": { "enabled": true },
@@ -115,6 +117,7 @@ static int testJsonMerge()
     if (checkBool("sortByMaterial", cfg.sortByMaterial, true)) return 1;
     if (checkEq("rngMode", (int)cfg.rngMode, (int)RngMode::HALTON)) return 1;
     if (checkBool("directLighting", cfg.directLighting, false)) return 1;
+    if (checkBool("saveCheckpoints", cfg.saveCheckpoints, true)) return 1;
     if (checkIterations("saveAt (normalized)", cfg.saveAtIterations, {1, 10, 50})) return 1;
     if (checkBool("bloom.enabled", cfg.bloom.enabled, true)) return 1;
     if (checkBool("profCfg.enabled", cfg.profCfg.enabled, true)) return 1;
@@ -140,6 +143,7 @@ static int testCliOverride()
     if (checkBool("sortByMaterial", cfg.sortByMaterial, true)) return 1;
     if (checkEq("rngMode", (int)cfg.rngMode, (int)RngMode::HALTON)) return 1;
     if (checkBool("directLighting", cfg.directLighting, false)) return 1;
+    if (checkBool("CLI enables saveCheckpoints", cfg.saveCheckpoints, true)) return 1;
     if (checkIterations("CLI saveAt (normalized)", cfg.saveAtIterations, {10, 50, 100})) return 1;
     if (checkEq("profCfg.warmupIters", cfg.profCfg.warmupIters, 5)) return 1;
     if (checkBool("profCfg.enabled", cfg.profCfg.enabled, true)) return 1;
@@ -165,6 +169,7 @@ static int testPriority()
     if (checkEq("final compactMethod", (int)base.compactMethod, (int)CompactMethod::Thrust)) return 1;
     if (checkBool("final sortByMaterial", base.sortByMaterial, true)) return 1;
     if (checkBool("final directLighting", base.directLighting, true)) return 1;
+    if (checkBool("CLI enables saveCheckpoints", base.saveCheckpoints, true)) return 1;
     if (checkIterations("CLI replaces JSON saveAt", base.saveAtIterations, {50, 100})) return 1;
     PASS();
     return 0;
@@ -286,6 +291,7 @@ static int testCaseInsensitiveJsonKeys()
         "SORTBYMATERIAL": true,
         "RNGMODE": "Halton",
         "DIRECTLIGHTING": false,
+        "SAVECHECKPOINTS": true,
         "SAVEAT": [10, 1],
         "BLOOM": { "ENABLED": true, "THRESHOLD": 0.7, "RADIUS": 4 },
         "CHROMATICABERRATION": { "ENABLED": true, "INTENSITY": 0.006 },
@@ -297,6 +303,7 @@ static int testCaseInsensitiveJsonKeys()
     if (checkBool("sortByMaterial", cfg.sortByMaterial, true)) return 1;
     if (checkEq("rngMode", (int)cfg.rngMode, (int)RngMode::HALTON)) return 1;
     if (checkBool("directLighting", cfg.directLighting, false)) return 1;
+    if (checkBool("saveCheckpoints", cfg.saveCheckpoints, true)) return 1;
     if (checkIterations("saveAt", cfg.saveAtIterations, {1, 10})) return 1;
     if (checkBool("bloom.enabled", cfg.bloom.enabled, true)) return 1;
     if (checkBool("chromaticAberration.enabled", cfg.chromaticAberration.enabled, true)) return 1;
