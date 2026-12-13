@@ -141,7 +141,11 @@ int main(int argc, char** argv)
     // Initialize CUDA and GL components
     // IMPORTANT: initCuda() → cudaGLSetGLDevice(0) must be called BEFORE
     // any other CUDA API calls (including cudaEventCreate in profiler init).
-    init(app);
+    if (!init(app))
+    {
+        delete app.scene;
+        return EXIT_FAILURE;
+    }
 
     // Profiler init must come AFTER initCuda() so that CUDA-GL interop is
     // properly configured before cudaEventCreate touches the CUDA runtime.
@@ -158,6 +162,8 @@ int main(int argc, char** argv)
     // when startup fails before the first frame.
     if (!initializeSaveOutput(app))
     {
+        g_profiler().shutdown();
+        shutdownWindow(app);
         delete app.scene;
         app.scene = nullptr;
         return EXIT_FAILURE;
@@ -178,6 +184,7 @@ int main(int argc, char** argv)
 
     // GLFW main loop
     mainLoop(app);
+    delete app.scene;
 
     return 0;
 }
