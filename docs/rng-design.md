@@ -194,7 +194,7 @@ and it does not break the within-pixel net.
 ## Testing (`tests/rng_test`)
 
 Standalone, not wired into the root build.  Build with CMake + VS (see
-`CLAUDE.md`):
+`AGENTS.md`):
 
 - `rng_compare.cu` — host-only program including the real `rng.h`; writes
   `pixel,iter,bounce,dim,lcg,halton_owen` rows.  Deterministic.

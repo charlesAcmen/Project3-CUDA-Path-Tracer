@@ -241,7 +241,7 @@ Updated the `scatterRay` call to the new signature
 (`..., 0.02f, /*frontFace=*/false`) and fixed the comment: exiting rays meet the
 geometric **back** face → `frontFace == false`.
 
-### `AGENTS.md` / `CLAUDE.md`
+### `AGENTS.md`
 
 Intersection Testing + Scattering sections updated: `outFrontFace` flag, refraction
 enter/exit off `frontFace`, new "Ray-origin offset" bullet describing
@@ -311,7 +311,7 @@ tests/refraction_test/build/Release/refraction_test.exe   # expect: ALL PASSED
 
 ## 9. Reverting / re-applying
 
-- **Revert:** `git checkout -- src/ tests/ AGENTS.md CLAUDE.md` (the tracked files).
+- **Revert:** `git checkout -- src/ tests/ AGENTS.md` (the tracked files).
   `scenes/test_self_intersection.json` is untracked and unaffected.
 - **Re-apply:** follow §5 file by file, or re-derive from this document's snippets.
   The two tests (§7) guard the exact behavior: traversal must match brute force on the
